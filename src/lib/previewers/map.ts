@@ -1,3 +1,4 @@
+import type { OpeningView } from '../pmtiles-opening-view';
 import type { AddLayerObject, LngLatBoundsLike, MapGeoJSONFeature, MapLibreMap, SourceSpecification } from 'maplibre-gl';
 
 import type Resource from '../resources/resource';
@@ -199,6 +200,8 @@ export default abstract class MapPreviewer extends Previewer {
   get declaredBounds(): LngLatBoundsLike | undefined {
     return this.resource.declaredBounds;
   }
+
+  getOpeningView?(): Promise<OpeningView | undefined>;
 
   async getBounds(): Promise<LngLatBoundsLike | undefined> {
     return await this.resource.getBounds();

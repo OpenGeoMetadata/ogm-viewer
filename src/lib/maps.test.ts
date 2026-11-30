@@ -1,9 +1,20 @@
 /** @vitest-environment happy-dom */
 import { describe, it, expect, vi, beforeEach, afterEach } from '@stencil/vitest';
-import type { IControl, LngLatBounds, MapLibreMap } from 'maplibre-gl';
+import { LngLat, type IControl, type LngLatBounds, type MapLibreMap } from 'maplibre-gl';
 
 import { WORLD } from './geometry';
-import { addLocationControls, disableRotation, fitBounds, frameLocation, openingCamera, openingLocation, readProjection, trackContainerSize, whenSized } from './maps';
+import {
+  addLocationControls,
+  disableRotation,
+  fitBounds,
+  frameLocation,
+  openingCamera,
+  openingLocation,
+  panWithinFrame,
+  readProjection,
+  trackContainerSize,
+  whenSized,
+} from './maps';
 import type Theme from './themes/theme';
 import type MapLibreTheme from './themes/maplibre';
 
@@ -406,5 +417,24 @@ describe('addLocationControls', () => {
     map.fire('style.load');
 
     expect(map.controls).toHaveLength(2);
+  });
+});
+
+describe('panWithinFrame', () => {
+  it('reduces a latitude shift enough to keep the visible edges at the original zoom', () => {
+    let center = new LngLat(-51, 0);
+    const jumpTo = vi.fn(({ center: next }: { center: [number, number] }) => {
+      center = LngLat.convert(next);
+    });
+    const map = {
+      getCanvas: () => ({ clientWidth: 100, clientHeight: 100 }),
+      getCenter: () => center,
+      getZoom: () => 3,
+      project: (p: LngLat) => ({ x: 50 + p.lng - center.lng, y: 50 + center.lat - p.lat }),
+      unproject: ({ x, y }: { x: number; y: number }) => new LngLat(center.lng + x - 50, center.lat + 50 - y),
+      jumpTo,
+    };
+    panWithinFrame(map as unknown as MapLibreMap, [-60, -40, -40, 40], 12);
+    expect(jumpTo.mock.calls).toEqual([[{ center: [-51, 12], zoom: 3 }], [{ center: [-51, 6], zoom: 3 }]]);
   });
 });
