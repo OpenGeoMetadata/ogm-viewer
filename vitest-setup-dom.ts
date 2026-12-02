@@ -1,3 +1,4 @@
+import './vitest-setup-happy-dom';
 import { decodePng, type DecodedImage } from './vitest-decode-png';
 
 // happy-dom lacks ElementInternals, but Web Awesome reads validity as its controls connect.

@@ -10,6 +10,7 @@ export default defineVitestConfig({
           include: ['src/**/*.test.ts'],
           exclude: ['src/**/*.www.test.ts'],
           environment: 'node',
+          setupFiles: ['./vitest-setup-happy-dom.ts'],
         },
       },
       {
