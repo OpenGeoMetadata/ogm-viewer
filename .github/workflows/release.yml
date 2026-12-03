@@ -18,14 +18,14 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       # The pinned Node ships an npm new enough for trusted publishing, which wants 11.5.1. This used
       # to install npm@latest over it, because the Node pinned at the time shipped 11.3.0 - and that
       # is what broke the 0.8.0 release: npm@latest became 12, which asks for a newer Node than the
       # pin, so the one step that existed to make publishing possible refused to run. Nothing to keep
       # in step now. Whatever .node-version says brings its own npm.
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version-file: .node-version
           registry-url: https://registry.npmjs.org
