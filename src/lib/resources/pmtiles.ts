@@ -1,6 +1,7 @@
 import { EtagMismatch, FetchSource, PMTiles, Protocol, TileType, type Header, type RangeResponse } from 'pmtiles';
 import { addProtocol, type LngLatBoundsLike } from 'maplibre-gl';
 
+import { pmtilesOpeningView } from '../pmtiles-opening-view';
 import Resource, { type ResourceKind } from './resource';
 import { assertData, HttpError } from '../errors';
 import type { RequestTransform } from '../request';
@@ -110,6 +111,10 @@ export default class PMTilesResource extends Resource {
   async isVector() {
     const header = await this.getHeader();
     return header.tileType === TileType.Mvt || header.tileType === TileType.Mlt;
+  }
+
+  async getOpeningView() {
+    return pmtilesOpeningView(this.archive, await this.getHeader(), this.declaredBounds);
   }
 
   async getReportedBounds() {

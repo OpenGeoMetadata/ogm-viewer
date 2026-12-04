@@ -133,6 +133,43 @@ const selectInOwnPopup = (el: HTMLElement, detail: MapGeoJSONFeature = feature) 
 };
 
 describe('ogm-map', () => {
+  it('uses the previewer opening camera and skips it when an explicit view is supplied', async () => {
+    const { el } = await renderMap();
+    const map = fittableMap();
+    const target = [
+      [-145, 5],
+      [-25, 64],
+    ];
+    const previewer = { ...drawablePreviewer(), getOpeningView: vi.fn(async () => ({ bounds: target })) };
+    Object.assign(el, { map, previewer });
+    const frame = () => (el as unknown as { frame(p: typeof previewer): Promise<void> }).frame(previewer);
+    await frame();
+    expect(map.fitBounds).toHaveBeenCalledWith(target, expect.anything());
+    Object.assign(el, { view: bounds });
+    await frame();
+    expect(previewer.getOpeningView).toHaveBeenCalledOnce();
+    expect(map.fitBounds).toHaveBeenLastCalledWith(bounds, expect.objectContaining({ padding: 0 }));
+  });
+
+  it('keeps the user camera if interaction begins while the optional view is loading', async () => {
+    const { el } = await renderMap();
+    const map = fittableMap();
+    let resolve!: (view: { bounds: number[][] }) => void;
+    const previewer = {
+      ...drawablePreviewer(),
+      getOpeningView: () =>
+        new Promise<{ bounds: number[][] }>(done => {
+          resolve = done;
+        }),
+    };
+    Object.assign(el, { map, previewer });
+    const frame = (el as unknown as { frame(p: typeof previewer): Promise<void> }).frame(previewer);
+    el.dispatchEvent(new Event('pointerdown'));
+    resolve({ bounds });
+    await frame;
+    expect(map.fitBounds).not.toHaveBeenCalled();
+  });
+
   it('highlights a feature selected in its own popup', async () => {
     const { el } = await renderMap();
     const map = fakeMap();

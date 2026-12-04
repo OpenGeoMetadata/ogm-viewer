@@ -1,5 +1,6 @@
 import {
   GlobeControl,
+  LngLat,
   MapLibreMap,
   NavigationControl,
   setWorkerUrl,
@@ -9,7 +10,7 @@ import {
   type MapOptions,
 } from 'maplibre-gl';
 
-import { clampToHemisphere } from './geometry';
+import { clampToHemisphere, readBounds } from './geometry';
 import { MAPLIBRE_WORKER_SOURCE } from './maplibre-worker-source';
 import type { MapProjection } from './previewers/map';
 import type Theme from './themes/theme';
@@ -179,3 +180,30 @@ export const frameLocation = async (map: MapLibreMap, theme: MapLibreTheme, targ
 
 export const openingLocation = (container: HTMLElement, theme: MapLibreTheme, target: LngLatBoundsLike, globe: boolean, extras: FitBoundsOptions = {}): MapExtras =>
   openingCamera(container, theme, globe ? clampToHemisphere(target) : target, { padding: theme.getOverviewPadding(), ...extras });
+
+// Preserve the original zoom and the visible edges of the extent. A large
+// latitude shift can otherwise clip an edge even at the same numeric zoom.
+export function panWithinFrame(map: MapLibreMap, bounds: LngLatBoundsLike, target: number) {
+  const box = readBounds(bounds);
+  if (!box) return;
+  const [[west, south], [east, north]] = box.toArray();
+  const start = map.getCenter();
+  const zoom = map.getZoom();
+  const { clientWidth, clientHeight } = map.getCanvas();
+  const visible = (p: LngLat) => {
+    const xy = map.project(p);
+    return xy.x >= 2 && xy.x <= clientWidth - 2 && xy.y >= 2 && xy.y <= clientHeight - 2 && map.unproject(xy).distanceTo(p) < 10;
+  };
+  const points = [west, (west + east) / 2, east].flatMap(lng => [south, (south + north) / 2, north].map(lat => new LngLat(lng, lat))).filter(visible);
+  if (!points.length) return;
+  // Test synchronously before the next paint. Try a smaller pan when the
+  // footprint lies close to an edge, then fall back to the original camera.
+  for (const fraction of [1, 0.5, 0.25]) {
+    map.jumpTo({
+      center: [start.lng, start.lat + fraction * (target - start.lat)],
+      zoom,
+    });
+    if (points.every(visible)) return;
+  }
+  map.jumpTo({ center: start, zoom });
+}
