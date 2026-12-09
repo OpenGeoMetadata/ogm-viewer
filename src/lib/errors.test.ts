@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, afterEach } from '@stencil/vitest';
 
-import { ChallengeError, HttpError, PreviewError, SignInError, TimeoutError, assertData, fetchOrThrow, recordError, referenceError } from './errors';
+import { GPUInitializationError } from 'maplibre-gl';
+
+import { ChallengeError, HttpError, PreviewError, SignInError, TimeoutError, assertData, fetchOrThrow, isWebGLError, recordError, referenceError } from './errors';
 
 // What hgl.harvard.edu sends a request that lacks the cookie its own pages earn.
 const wafChallenge = () => new Response(null, { status: 202, headers: { 'x-amzn-waf-action': 'challenge', 'content-type': 'text/html; charset=UTF-8', 'content-length': '0' } });
@@ -189,5 +191,15 @@ describe('errors', () => {
       const wrapped = new Error('Failed to fetch x.tif', { cause: new ChallengeError('https://hgl.harvard.edu/data/public/x.tif') });
       expect(referenceError(wrapped, 'Cloud Optimized GeoTIFF').title).toBe('The Cloud Optimized GeoTIFF preview was blocked');
     });
+  });
+});
+
+describe('isWebGLError', () => {
+  it('recognizes the error MapLibre throws when WebGL2 is unavailable', () => {
+    expect(isWebGLError(new GPUInitializationError({}, null))).toBe(true);
+  });
+
+  it('rejects other errors', () => {
+    expect(isWebGLError(new Error('Style is not done loading'))).toBe(false);
   });
 });

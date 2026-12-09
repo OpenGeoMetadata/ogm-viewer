@@ -1,3 +1,5 @@
+import { GPUInitializationError } from 'maplibre-gl';
+
 export class PreviewError extends Error {
   title: string;
 
@@ -182,8 +184,9 @@ function isNetworkError(error: unknown): boolean {
   return (error as { status?: unknown } | null)?.status === 0;
 }
 
+// MapLibre throws this from the Map constructor when the browser can't give it a WebGL2 context.
 export function isWebGLError(error: unknown): boolean {
-  return error instanceof Error && error.message.includes('Failed to initialize WebGL');
+  return error instanceof GPUInitializationError;
 }
 
 function messageOf(error: unknown): string | undefined {
