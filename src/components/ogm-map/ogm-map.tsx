@@ -25,7 +25,7 @@ import GlobeControl from '../../lib/globe-control';
 import { adoptWebAwesomeTheme, initialTheme, waScope } from '../../lib/init';
 import { dedupeFeatures, identified } from '../../lib/features';
 import { boundsOverlap, boundsToBbox, mercatorBbox, readBounds, type PixelWindow } from '../../lib/geometry';
-import { createMap, fitBounds, openingCamera, setBasemap, whenSized } from '../../lib/maps';
+import { createMap, fitBounds, openingCamera, panWithinFrame, setBasemap, whenSized } from '../../lib/maps';
 import { isLayerDrawn, rampedLayers, resolveLayerState, timedLayers, toLayerControlItems as getLayerControls, type LayerControl, type LayerState } from '../../lib/layers';
 import LayersControl from '../../lib/layers-control';
 import { imageLegends } from '../../lib/legend';
@@ -94,6 +94,7 @@ export class OgmMap {
   private mapStyleLoaded: boolean = false;
 
   private view?: LngLatBounds;
+  private framing?: AbortController;
 
   private basemapFellBack: boolean = false;
 
@@ -170,6 +171,7 @@ export class OgmMap {
 
   // Close the popup before removing the map so inspection cleanup can still use it.
   disconnectedCallback() {
+    this.framing?.abort();
     this.clearLoadDeadline();
     this.destroyPopup();
 
@@ -421,11 +423,30 @@ export class OgmMap {
     if (this.viewBounds !== undefined && !this.view) console.warn('Could not read viewBounds:', this.viewBounds);
   }
 
-  // Show the view if one was explicitly provided, otherwise the record bounds,
-  // falling back to the data's own extent if we have neither.
+  // Explicit views win. A previewer can suggest a camera before the ordinary bounds fit.
   protected async frame(previewer: MapPreviewer) {
+    if (this.previewer !== previewer) return;
+    this.framing?.abort();
     this.boundsNotice = undefined;
     if (this.view) return await this.fitMapBounds(this.view, { padding: 0 });
+
+    if (previewer.getOpeningView) {
+      const framing = new AbortController();
+      this.framing = framing;
+      const cancel = () => framing.abort();
+      for (const event of ['pointerdown', 'wheel', 'keydown']) this.el.addEventListener(event, cancel, { capture: true, passive: true, signal: framing.signal });
+      try {
+        const camera = await previewer.getOpeningView().catch(() => undefined);
+        if (framing.signal.aborted || this.previewer !== previewer || this.view) return;
+        if (camera) {
+          await this.fitMapBounds(camera.bounds);
+          if (camera.latitude !== undefined && !framing.signal.aborted && this.previewer === previewer && !this.view) panWithinFrame(this.map, camera.bounds, camera.latitude);
+          return;
+        }
+      } finally {
+        framing.abort();
+      }
+    }
 
     const bounds = await previewer.getBounds();
     if (bounds) await this.fitMapBounds(bounds);

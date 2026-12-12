@@ -75,6 +75,8 @@ By default, map previews will show the bounds in the provided record's bounding 
 
 It will accept an `ENVELOPE` string, or a list of numbers corresponding to the SW and NE coordinates of the box (e.g. `[-73.9876, 40.7661, -73.9397, 40.8002]`).
 
+Vector PMTiles previews can use the archive's suggested center when the record and archive span nearly all longitudes. If the archive includes a zoom-zero vector tile, the viewer uses its geometry to fit compact groups across the antimeridian or frame broad polygon layers. For regional polygons, the viewer can shift the center toward the covered area while keeping the fitted zoom. An explicit `view-bounds` always takes precedence.
+
 ### Dark mode support
 
 The viewer supports dark mode. If your system preference is set to prefer dark mode, the viewer will automatically apply dark styles.
